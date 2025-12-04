@@ -18,7 +18,9 @@ export function computeSummary(positions: Position[]): PortfolioSummary {
     0
   );
 
-  const averagePricePerTonne = totalValue / positions.length;
+  // Fix: Calculate weighted average by dividing totalValue by totalTonnes
+  // Handle edge case in case totalTonnes is 0
+  const averagePricePerTonne = totalTonnes > 0 ? totalValue / totalTonnes : 0;
 
   return {
     totalTonnes,

@@ -1,38 +1,39 @@
-import { useEffect, useState } from "react";
-import { Position } from "@/types/portfolio";
+import { useState, useMemo } from "react";
+import { PositionStatus } from "@/types/portfolio";
 import { PositionsTable } from "@/components/PositionsTable";
-import { useToast } from "@/hooks/use-toast";
-
-const API_BASE_URL = "http://localhost:4000/api";
+import { PortfolioSummary as PortfolioSummaryComponent } from "@/components/PortfolioSummary";
+import { usePositions } from "@/hooks/use-portfolio";
+import { usePortfolioSummary } from "@/hooks/use-portfolio-summary";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 
 const Index = () => {
-  const [positions, setPositions] = useState<Position[]>([]);
-  const [isLoadingPositions, setIsLoadingPositions] = useState(true);
-  const { toast } = useToast();
+  const [statusFilter, setStatusFilter] = useState<PositionStatus | "all">(
+    "all"
+  );
 
-  useEffect(() => {
-    fetchPositions();
-  }, []);
+  const { positions, isLoading: isLoadingPositions } = usePositions();
+  const {
+    summary,
+    isLoading: isLoadingSummary,
+    error: summaryError,
+  } = usePortfolioSummary(statusFilter);
 
-  const fetchPositions = async () => {
-    try {
-      setIsLoadingPositions(true);
-      const response = await fetch(`${API_BASE_URL}/portfolio`);
-      if (!response.ok) throw new Error("Failed to fetch positions");
-      const data = await response.json();
-      setPositions(data);
-    } catch (error) {
-      toast({
-        title: "Error",
-        description:
-          "Failed to load portfolio positions. Make sure the backend is running.",
-        variant: "destructive",
-      });
-      console.error("Error fetching positions:", error);
-    } finally {
-      setIsLoadingPositions(false);
-    }
-  };
+  // Filter positions based on statusFilter
+  const filteredPositions = useMemo(
+    () =>
+      statusFilter === "all"
+        ? positions
+        : positions.filter((pos) => pos.status === statusFilter),
+    [positions, statusFilter]
+  );
 
   return (
     <div className="min-h-screen bg-background">
@@ -46,17 +47,71 @@ const Index = () => {
 
         <div className="space-y-6">
           <div>
-            <h2 className="text-2xl font-bold mb-4">Positions</h2>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-2xl font-bold">Summary</h2>
+              <div className="flex items-center gap-2">
+                <Label
+                  htmlFor="status-filter"
+                  className="text-sm text-muted-foreground"
+                >
+                  Filter:
+                </Label>
+                <Select
+                  value={statusFilter}
+                  onValueChange={(value) =>
+                    setStatusFilter(value as PositionStatus | "all")
+                  }
+                  disabled={isLoadingSummary}
+                >
+                  <SelectTrigger id="status-filter" className="w-[180px]">
+                    <SelectValue placeholder="Filter by status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Statuses</SelectItem>
+                    <SelectItem value="available">Available</SelectItem>
+                    <SelectItem value="retired">Retired</SelectItem>
+                  </SelectContent>
+                </Select>
+                {statusFilter !== "all" && (
+                  <Badge variant="secondary" className="ml-2">
+                    {statusFilter}
+                  </Badge>
+                )}
+              </div>
+            </div>
+            <PortfolioSummaryComponent
+              summary={summary}
+              isLoading={isLoadingSummary}
+              error={summaryError}
+            />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-2xl font-bold">Positions</h2>
+              {statusFilter !== "all" && (
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-muted-foreground">
+                    Showing:
+                  </span>
+                  <Badge variant="outline">{statusFilter}</Badge>
+                  <span className="text-sm text-muted-foreground">
+                    ({filteredPositions.length} position
+                    {filteredPositions.length !== 1 ? "s" : ""})
+                  </span>
+                </div>
+              )}
+            </div>
             {isLoadingPositions ? (
               <div className="text-center py-8 text-muted-foreground">
                 Loading positions...
               </div>
-            ) : positions.length === 0 ? (
+            ) : filteredPositions.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
                 No positions found
               </div>
             ) : (
-              <PositionsTable positions={positions} />
+              <PositionsTable positions={filteredPositions} />
             )}
           </div>
         </div>
